@@ -34,6 +34,18 @@ public final class MerkleTree {
     }
     private static String hex(byte[] bytes) { return HexFormat.of().formatHex(bytes); }
     public String root() { return hex(levels.get(levels.size()-1).get(0)); }
+    /** Commitment binds the record count as well as the existing root. */
+    public String commitment() {
+        return commitment(root(), levels.get(0).size());
+    }
+    private static String commitment(String root,int count){
+        return hex(hash((byte)2,java.nio.ByteBuffer.allocate(4).putInt(count).array(),HexFormat.of().parseHex(root)));
+    }
+    public static boolean verifyCommitment(byte[] record,Proof proof,String root,String trustedCommitment){
+        if(proof==null||root==null||trustedCommitment==null||root.length()!=64)return false;
+        try{return commitment(root,proof.count()).equalsIgnoreCase(trustedCommitment)&&verify(record,proof,root,proof.count());}
+        catch(IllegalArgumentException e){return false;}
+    }
     public Proof prove(int index) {
         int count = levels.get(0).size();
         Objects.checkIndex(index, count);
@@ -49,7 +61,7 @@ public final class MerkleTree {
     }
     /** Count must come from trusted metadata: duplicate-last padding alone does not bind it. */
     public static boolean verify(byte[] record, Proof proof, String expectedRoot, int trustedCount) {
-        if (trustedCount != proof.count() || trustedCount < 1 ||
+        if (record == null || proof == null || expectedRoot == null || trustedCount != proof.count() || trustedCount < 1 ||
             proof.index() < 0 || proof.index() >= trustedCount) return false;
         byte[] value = hash((byte)0, record);
         int pos = proof.index(), width = trustedCount, cursor = 0;
